@@ -1,0 +1,1559 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Calculadora TIR — Cesión de Derechos</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+  /* ── RESET & BASE ─────────────────────────────── */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --navy:     #0B1F3A;
+    --navy-mid: #16325A;
+    --blue:     #1A5FA8;
+    --blue-lt:  #2E7DD1;
+    --teal:     #0D8A6E;
+    --teal-lt:  #E0F5EF;
+    --amber:    #B97A10;
+    --amber-lt: #FDF3E0;
+    --red:      #9A2F2F;
+    --red-lt:   #FDEAEA;
+    --gray-50:  #F7F8FA;
+    --gray-100: #EEF0F4;
+    --gray-200: #D8DCE6;
+    --gray-400: #8A91A0;
+    --gray-600: #4A5164;
+    --gray-800: #1E2333;
+    --white:    #FFFFFF;
+    --radius-sm: 6px;
+    --radius-md: 10px;
+    --radius-lg: 16px;
+    --radius-xl: 24px;
+    --shadow-sm: 0 1px 3px rgba(0,0,0,.08);
+    --shadow-md: 0 4px 16px rgba(0,0,0,.10);
+    --shadow-lg: 0 8px 32px rgba(0,0,0,.14);
+    --font-display: 'DM Serif Display', serif;
+    --font-body:    'DM Sans', sans-serif;
+    --transition:   all .18s ease;
+  }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: var(--font-body);
+    background: var(--gray-50);
+    color: var(--gray-800);
+    min-height: 100vh;
+    font-size: 15px;
+    line-height: 1.6;
+  }
+
+  /* ── LAYOUT ───────────────────────────────────── */
+  .app-shell {
+    display: grid;
+    grid-template-columns: 260px 1fr;
+    grid-template-rows: 64px 1fr;
+    min-height: 100vh;
+  }
+  .topbar {
+    grid-column: 1 / -1;
+    background: var(--navy);
+    display: flex;
+    align-items: center;
+    padding: 0 28px;
+    gap: 16px;
+    border-bottom: 1px solid rgba(255,255,255,.08);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .topbar-logo {
+    font-family: var(--font-display);
+    font-size: 18px;
+    color: #fff;
+    letter-spacing: -.3px;
+  }
+  .topbar-logo span { color: #5EB8FF; }
+  .topbar-sep { flex: 1; }
+  .topbar-badge {
+    font-size: 11px;
+    background: rgba(255,255,255,.12);
+    color: rgba(255,255,255,.7);
+    padding: 4px 12px;
+    border-radius: 20px;
+  }
+  .sidebar {
+    background: var(--white);
+    border-right: 1px solid var(--gray-200);
+    padding: 28px 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    overflow-y: auto;
+  }
+  .sidebar-section {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: var(--gray-400);
+    padding: 12px 24px 4px;
+  }
+  .nav-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 24px;
+    font-size: 13.5px;
+    color: var(--gray-600);
+    cursor: pointer;
+    border-left: 3px solid transparent;
+    transition: var(--transition);
+    user-select: none;
+  }
+  .nav-item:hover { background: var(--gray-50); color: var(--navy); }
+  .nav-item.active {
+    background: #EEF4FF;
+    color: var(--blue);
+    border-left-color: var(--blue);
+    font-weight: 500;
+  }
+  .nav-item i { width: 18px; text-align: center; font-size: 14px; }
+  .nav-badge {
+    margin-left: auto;
+    background: var(--blue);
+    color: #fff;
+    font-size: 10px;
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: 10px;
+    min-width: 20px;
+    text-align: center;
+  }
+  .main {
+    padding: 32px 36px;
+    overflow-y: auto;
+    max-width: 960px;
+  }
+
+  /* ── VIEWS ────────────────────────────────────── */
+  .view { display: none; }
+  .view.active { display: block; }
+
+  /* ── SECTION CARD ─────────────────────────────── */
+  .card {
+    background: var(--white);
+    border: 1px solid var(--gray-200);
+    border-radius: var(--radius-lg);
+    padding: 24px 28px;
+    margin-bottom: 20px;
+    box-shadow: var(--shadow-sm);
+  }
+  .card-title {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: .07em;
+    text-transform: uppercase;
+    color: var(--gray-400);
+    margin-bottom: 18px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .card-title i { font-size: 13px; color: var(--blue); }
+  .page-title {
+    font-family: var(--font-display);
+    font-size: 26px;
+    color: var(--navy);
+    margin-bottom: 6px;
+  }
+  .page-sub { font-size: 13px; color: var(--gray-400); margin-bottom: 28px; }
+
+  /* ── FORMS ────────────────────────────────────── */
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .field { display: flex; flex-direction: column; gap: 5px; }
+  .field label {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--gray-600);
+  }
+  .field input, .field select, .field textarea {
+    padding: 9px 12px;
+    border: 1px solid var(--gray-200);
+    border-radius: var(--radius-sm);
+    font-family: var(--font-body);
+    font-size: 14px;
+    color: var(--gray-800);
+    background: var(--white);
+    transition: var(--transition);
+    width: 100%;
+  }
+  .field input:focus, .field select:focus, .field textarea:focus {
+    outline: none;
+    border-color: var(--blue-lt);
+    box-shadow: 0 0 0 3px rgba(46,125,209,.12);
+  }
+  .field textarea { resize: vertical; min-height: 56px; line-height: 1.5; }
+  .field .hint { font-size: 11px; color: var(--gray-400); }
+
+  /* ── BUTTONS ──────────────────────────────────── */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 9px 18px;
+    border-radius: var(--radius-sm);
+    font-family: var(--font-body);
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    border: 1px solid var(--gray-200);
+    background: var(--white);
+    color: var(--gray-600);
+    transition: var(--transition);
+  }
+  .btn:hover { background: var(--gray-50); border-color: var(--gray-400); color: var(--gray-800); }
+  .btn:active { transform: scale(.98); }
+  .btn:disabled { opacity: .4; cursor: not-allowed; transform: none; }
+  .btn-primary { background: var(--blue); color: #fff; border-color: var(--blue); }
+  .btn-primary:hover { background: var(--navy-mid); border-color: var(--navy-mid); color: #fff; }
+  .btn-success { background: var(--teal); color: #fff; border-color: var(--teal); }
+  .btn-success:hover { background: #0A6B55; border-color: #0A6B55; color: #fff; }
+  .btn-navy { background: var(--navy); color: #fff; border-color: var(--navy); }
+  .btn-navy:hover { background: #0a1828; color: #fff; }
+  .btn-sm { padding: 6px 13px; font-size: 12px; }
+  .btn-xs { padding: 3px 10px; font-size: 11px; }
+  .btn-danger { background: var(--red-lt); color: var(--red); border-color: #f0c0c0; }
+  .btn-danger:hover { background: #f5d0d0; }
+
+  /* ── BADGES ───────────────────────────────────── */
+  .badge {
+    display: inline-block;
+    padding: 3px 9px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 600;
+  }
+  .badge-paid { background: var(--teal-lt); color: var(--teal); }
+  .badge-pending { background: #EEF4FF; color: var(--blue); }
+  .badge-credit { background: var(--amber-lt); color: var(--amber); }
+  .badge-sell {
+    background: var(--amber-lt);
+    color: var(--amber);
+    cursor: pointer;
+    border: 1px solid #e8c87c;
+    padding: 4px 10px;
+    border-radius: var(--radius-sm);
+    font-size: 12px;
+    font-weight: 500;
+    font-family: var(--font-body);
+    transition: var(--transition);
+  }
+  .badge-sell:hover { background: #f5e0a0; }
+
+  /* ── METRIC CARDS ─────────────────────────────── */
+  .metric-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 20px; }
+  .metric {
+    background: var(--white);
+    border: 1px solid var(--gray-200);
+    border-radius: var(--radius-md);
+    padding: 16px 18px;
+    box-shadow: var(--shadow-sm);
+  }
+  .metric .m-label { font-size: 11px; font-weight: 500; color: var(--gray-400); text-transform: uppercase; letter-spacing: .05em; margin-bottom: 6px; }
+  .metric .m-value { font-size: 18px; font-weight: 600; color: var(--gray-800); line-height: 1.2; }
+  .metric .m-value.green { color: var(--teal); }
+  .metric .m-value.blue  { color: var(--blue); }
+  .metric .m-value.amber { color: var(--amber); }
+  .metric .m-sub { font-size: 11px; color: var(--gray-400); margin-top: 3px; }
+
+  /* ── PAYMENTS TABLE ───────────────────────────── */
+  .table-wrap { overflow-x: auto; border-radius: var(--radius-md); border: 1px solid var(--gray-200); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  thead th {
+    background: var(--gray-50);
+    padding: 10px 14px;
+    text-align: left;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--gray-400);
+    text-transform: uppercase;
+    letter-spacing: .05em;
+    border-bottom: 1px solid var(--gray-200);
+  }
+  tbody td {
+    padding: 11px 14px;
+    border-bottom: 1px solid var(--gray-100);
+    vertical-align: middle;
+  }
+  tbody tr:last-child td { border-bottom: none; }
+  tbody tr:hover { background: var(--gray-50); }
+  tbody tr.row-paid td { color: var(--gray-400); }
+  tbody tr.row-paid td:nth-child(4) { text-decoration: line-through; }
+
+  /* ── ENTRY BOXES (plan builder) ───────────────── */
+  .entry-box {
+    border: 1px solid var(--gray-200);
+    border-radius: var(--radius-md);
+    padding: 16px;
+    margin-bottom: 12px;
+    background: var(--gray-50);
+  }
+  .entry-box .entry-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+  }
+  .entry-type-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--blue);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  /* ── COST BLOCKS ──────────────────────────────── */
+  .cost-block {
+    border: 1px solid var(--gray-200);
+    border-radius: var(--radius-md);
+    padding: 14px 16px;
+    margin-bottom: 10px;
+    background: var(--gray-50);
+  }
+  .cost-block .cost-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 6px;
+  }
+  .cost-block .cost-name { font-size: 13px; font-weight: 500; color: var(--gray-800); }
+  .cost-block .cost-hint { font-size: 11px; color: var(--gray-400); margin-top: 2px; }
+  .cost-block .cost-result { font-size: 12px; color: var(--gray-400); margin-top: 4px; }
+  .cost-block .cost-result.has-value { color: var(--red); font-weight: 500; }
+  .pct-input-wrap { display: flex; align-items: center; gap: 6px; }
+  .pct-input {
+    width: 72px;
+    padding: 6px 10px;
+    border: 1px solid var(--gray-200);
+    border-radius: var(--radius-sm);
+    font-family: var(--font-body);
+    font-size: 13px;
+    color: var(--gray-800);
+    background: var(--white);
+    text-align: right;
+  }
+  .pct-input:focus { outline: none; border-color: var(--blue-lt); box-shadow: 0 0 0 3px rgba(46,125,209,.12); }
+  .pct-label { font-size: 13px; color: var(--gray-400); }
+
+  /* ── DATA ROW ─────────────────────────────────── */
+  .data-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--gray-100);
+    font-size: 13px;
+  }
+  .data-row:last-child { border-bottom: none; }
+  .data-row .dr-label { color: var(--gray-400); }
+  .data-row .dr-value { font-weight: 600; color: var(--gray-800); }
+  .dr-value.green { color: var(--teal); }
+  .dr-value.blue  { color: var(--blue); }
+  .dr-value.red   { color: var(--red); }
+  .dr-value.amber { color: var(--amber); }
+
+  /* ── TIR HERO ─────────────────────────────────── */
+  .tir-hero {
+    text-align: center;
+    padding: 28px;
+    background: linear-gradient(135deg, #EAF7F1 0%, #E8F4FF 100%);
+    border-radius: var(--radius-md);
+    border: 1px solid var(--gray-200);
+    margin: 16px 0;
+  }
+  .tir-number { font-size: 52px; font-weight: 700; line-height: 1; }
+  .tir-number.positive { color: var(--teal); }
+  .tir-number.negative { color: var(--red); }
+  .tir-label { font-size: 12px; color: var(--gray-400); margin-top: 6px; }
+
+  /* ── FLOW STEPS ───────────────────────────────── */
+  .flow-step {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    padding: 14px 16px;
+    border: 1px solid var(--gray-200);
+    border-radius: var(--radius-md);
+    margin-bottom: 8px;
+    background: var(--white);
+    transition: var(--transition);
+  }
+  .flow-step:hover { border-color: var(--gray-400); }
+  .step-circle {
+    width: 28px; height: 28px;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px; font-weight: 700;
+    flex-shrink: 0;
+  }
+  .sc-blue   { background: #EEF4FF; color: var(--blue); }
+  .sc-amber  { background: var(--amber-lt); color: var(--amber); }
+  .sc-green  { background: var(--teal-lt); color: var(--teal); }
+  .step-body { flex: 1; }
+  .step-title { font-size: 13px; font-weight: 600; color: var(--gray-800); margin-bottom: 2px; }
+  .step-sub   { font-size: 12px; color: var(--gray-400); }
+  .step-amount { font-size: 14px; font-weight: 700; flex-shrink: 0; }
+
+  /* ── SAVING BANNER ────────────────────────────── */
+  .saving-banner {
+    background: var(--teal-lt);
+    border: 1px solid #9FE1CB;
+    border-radius: var(--radius-md);
+    padding: 14px 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+  }
+  .saving-banner .sb-left .sb-title { font-size: 14px; font-weight: 600; color: #085041; }
+  .saving-banner .sb-left .sb-sub   { font-size: 12px; color: #0A6B55; margin-top: 2px; }
+  .saving-banner .sb-right { font-size: 24px; font-weight: 700; color: var(--teal); }
+
+  /* ── COMPARISON CARDS ─────────────────────────── */
+  .compare-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 20px; }
+  .compare-card {
+    border: 1px solid var(--gray-200);
+    border-radius: var(--radius-md);
+    padding: 18px;
+    background: var(--white);
+  }
+  .compare-card.featured { border: 2px solid var(--blue); }
+  .compare-card .cc-label { font-size: 11px; color: var(--gray-400); margin-bottom: 6px; }
+  .compare-card .cc-value { font-size: 22px; font-weight: 700; color: var(--gray-800); }
+  .compare-card .cc-value.blue { color: var(--blue); }
+  .compare-card .cc-sub { font-size: 12px; color: var(--gray-400); margin-top: 4px; }
+  .best-badge {
+    display: inline-block;
+    background: #EEF4FF;
+    color: var(--blue);
+    font-size: 10px;
+    font-weight: 700;
+    padding: 3px 10px;
+    border-radius: 20px;
+    margin-bottom: 8px;
+  }
+
+  /* ── AGENT STRIP ──────────────────────────────── */
+  .agent-strip {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 18px;
+    background: var(--gray-50);
+    border: 1px solid var(--gray-200);
+    border-radius: var(--radius-md);
+    margin-top: 20px;
+  }
+  .agent-avatar {
+    width: 44px; height: 44px;
+    border-radius: 50%;
+    background: var(--navy);
+    color: #fff;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 15px; font-weight: 700;
+    flex-shrink: 0;
+  }
+  .agent-name { font-size: 14px; font-weight: 600; color: var(--gray-800); }
+  .agent-sub  { font-size: 12px; color: var(--gray-400); margin-top: 2px; }
+
+  /* ── CLIENT CARD ──────────────────────────────── */
+  .client-card {
+    background: #EEF4FF;
+    border: 1px solid #C0D8F5;
+    border-radius: var(--radius-md);
+    padding: 14px 18px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 20px;
+  }
+  .client-avatar {
+    width: 40px; height: 40px;
+    border-radius: 50%;
+    background: var(--blue);
+    color: #fff;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px; font-weight: 700;
+    flex-shrink: 0;
+  }
+
+  /* ── ALERT ────────────────────────────────────── */
+  .alert {
+    padding: 12px 16px;
+    border-radius: var(--radius-sm);
+    font-size: 13px;
+    margin-bottom: 16px;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+  }
+  .alert i { font-size: 14px; margin-top: 1px; flex-shrink: 0; }
+  .alert-info { background: #EEF4FF; color: var(--blue); border: 1px solid #C0D8F5; }
+  .alert-warn { background: var(--amber-lt); color: var(--amber); border: 1px solid #e8c87c; }
+
+  /* ── RESOURCES LINK ───────────────────────────── */
+  .resource-link-box {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 16px;
+    background: var(--navy);
+    border-radius: var(--radius-md);
+    margin-top: 12px;
+    cursor: pointer;
+    text-decoration: none;
+    transition: var(--transition);
+  }
+  .resource-link-box:hover { background: var(--navy-mid); }
+  .resource-link-box .rl-icon { font-size: 20px; color: #5EB8FF; flex-shrink: 0; }
+  .resource-link-box .rl-text { flex: 1; }
+  .resource-link-box .rl-title { font-size: 13px; font-weight: 600; color: #fff; }
+  .resource-link-box .rl-sub   { font-size: 11px; color: rgba(255,255,255,.5); margin-top: 1px; }
+  .resource-link-box .rl-arrow { font-size: 12px; color: rgba(255,255,255,.4); }
+
+  /* ── MODAL ────────────────────────────────────── */
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,.45);
+    z-index: 200;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .2s;
+  }
+  .modal-overlay.open { opacity: 1; pointer-events: all; }
+  .modal {
+    background: var(--white);
+    border-radius: var(--radius-xl);
+    padding: 28px 32px;
+    width: 100%;
+    max-width: 600px;
+    max-height: 92vh;
+    overflow-y: auto;
+    box-shadow: var(--shadow-lg);
+    transform: translateY(12px);
+    transition: transform .2s;
+  }
+  .modal-overlay.open .modal { transform: translateY(0); }
+  .modal-title {
+    font-size: 17px;
+    font-weight: 600;
+    color: var(--navy);
+    margin-bottom: 4px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .modal-sub { font-size: 13px; color: var(--gray-400); margin-bottom: 20px; }
+
+  /* ── DISCLAIMER ───────────────────────────────── */
+  .disclaimer {
+    font-size: 11px;
+    color: var(--gray-400);
+    border-left: 3px solid var(--gray-200);
+    padding: 10px 14px;
+    margin-top: 20px;
+    line-height: 1.6;
+  }
+
+  /* ── DIVIDER ──────────────────────────────────── */
+  .divider { height: 1px; background: var(--gray-100); margin: 16px 0; }
+
+  /* ── ACTIONS ROW ──────────────────────────────── */
+  .actions-row {
+    display: flex;
+    gap: 10px;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    margin-top: 16px;
+  }
+
+  /* ── VERSION CHIP ─────────────────────────────── */
+  .version-chip {
+    font-size: 10px;
+    background: rgba(255,255,255,.1);
+    color: rgba(255,255,255,.5);
+    padding: 3px 10px;
+    border-radius: 20px;
+    font-weight: 500;
+  }
+
+  /* ── RESPONSIVE ───────────────────────────────── */
+  @media (max-width: 900px) {
+    .app-shell { grid-template-columns: 1fr; grid-template-rows: 64px auto 1fr; }
+    .sidebar { grid-row: 2; flex-direction: row; flex-wrap: wrap; padding: 10px 16px; border-right: none; border-bottom: 1px solid var(--gray-200); gap: 2px; }
+    .sidebar-section { display: none; }
+    .nav-item { padding: 8px 14px; font-size: 12px; border-left: none; border-bottom: 3px solid transparent; }
+    .nav-item.active { border-bottom-color: var(--blue); border-left-color: transparent; }
+    .main { grid-row: 3; padding: 20px 18px; max-width: 100%; }
+    .grid-2, .grid-3, .grid-4, .metric-grid, .compare-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<div class="app-shell">
+  <!-- TOPBAR -->
+  <header class="topbar">
+    <div class="topbar-logo">TIR<span>Cesión</span></div>
+    <div class="topbar-sep"></div>
+    <span class="topbar-badge">Herramienta para agentes inmobiliarios</span>
+    <span class="version-chip">v1.0.0</span>
+  </header>
+
+  <!-- SIDEBAR -->
+  <nav class="sidebar" id="sidebar">
+    <div class="sidebar-section">Herramienta</div>
+    <div class="nav-item active" data-view="setup" onclick="goView('setup')">
+      <i class="fa-regular fa-building"></i> Proyecto
+    </div>
+    <div class="nav-item" data-view="tracker" onclick="goView('tracker')">
+      <i class="fa-regular fa-calendar-check"></i> Plan de pagos
+      <span class="nav-badge" id="nb-tracker" style="display:none">0</span>
+    </div>
+    <div class="nav-item" data-view="quote" onclick="goView('quote')">
+      <i class="fa-regular fa-file-lines"></i> Cotización
+    </div>
+    <div class="sidebar-section" style="margin-top:12px">Acerca de</div>
+    <div class="nav-item" onclick="alert('TIRCesión v1.0.0\nDesarrollado para agentes inmobiliarios\n\nCalcula la TIR real sobre el capital propio\ninvertido en cesión de derechos.')">
+      <i class="fa-regular fa-circle-question"></i> Ayuda
+    </div>
+  </nav>
+
+  <!-- MAIN CONTENT -->
+  <main class="main">
+
+    <!-- ═══════════════════════════════════════════ -->
+    <!-- VIEW: SETUP                                  -->
+    <!-- ═══════════════════════════════════════════ -->
+    <div class="view active" id="view-setup">
+      <div class="page-title">Configuración del proyecto</div>
+      <p class="page-sub">Registra los datos del agente, el proyecto y el plan de pagos de la constructora.</p>
+
+      <!-- Datos del agente -->
+      <div class="card">
+        <div class="card-title"><i class="fa-solid fa-user-tie"></i> Datos del agente</div>
+        <div class="grid-3" style="margin-bottom:14px">
+          <div class="field">
+            <label>Nombre completo</label>
+            <input type="text" id="ag-name" placeholder="Carlos Mejía">
+          </div>
+          <div class="field">
+            <label>Empresa / inmobiliaria</label>
+            <input type="text" id="ag-company" placeholder="Gestión Inmobiliaria S.A.S">
+          </div>
+          <div class="field">
+            <label>Cargo</label>
+            <input type="text" id="ag-role" value="Asesor inmobiliario">
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="field">
+            <label>Teléfono / WhatsApp</label>
+            <input type="text" id="ag-phone" placeholder="+57 300 000 0000">
+          </div>
+          <div class="field">
+            <label>Correo electrónico</label>
+            <input type="email" id="ag-email" placeholder="agente@correo.com">
+          </div>
+        </div>
+      </div>
+
+      <!-- Datos del proyecto -->
+      <div class="card">
+        <div class="card-title"><i class="fa-solid fa-city"></i> Datos del proyecto</div>
+        <div class="grid-2" style="margin-bottom:14px">
+          <div class="field">
+            <label>Nombre / referencia del inmueble</label>
+            <input type="text" id="p-name" placeholder="Kristal Blu — KLA2 5C">
+          </div>
+          <div class="field">
+            <label>Valor total escrituración (COP)</label>
+            <input type="text" id="p-total" placeholder="542,141,000">
+          </div>
+        </div>
+        <div class="grid-3" style="margin-bottom:14px">
+          <div class="field">
+            <label>Ciudad / ubicación</label>
+            <input type="text" id="p-city" placeholder="Cartagena de Indias">
+          </div>
+          <div class="field">
+            <label>Inicio plan de pagos</label>
+            <input type="month" id="p-start">
+          </div>
+          <div class="field">
+            <label>Entrega estimada</label>
+            <input type="month" id="p-delivery">
+          </div>
+        </div>
+        <div class="field">
+          <label><i class="fa-solid fa-link" style="color:var(--blue);margin-right:5px"></i>Link de recursos visuales del proyecto</label>
+          <input type="url" id="p-resources" placeholder="https://drive.google.com/... o tour virtual, renders, video">
+          <span class="hint">Renders, video, tour 360°, ficha técnica — el cliente podrá abrirlo desde la cotización</span>
+        </div>
+      </div>
+
+      <!-- Plan de pagos -->
+      <div class="card">
+        <div class="card-title"><i class="fa-solid fa-table-list"></i> Plan de pagos constructora</div>
+        <div class="alert alert-info">
+          <i class="fa-solid fa-circle-info"></i>
+          <span>Transcribe el plan de pagos del contrato. Usa <strong>cuotas puntuales</strong> para pagos específicos (separación, cuotas iniciales grandes), <strong>periódicas</strong> para cuotas mensuales repetitivas, y <strong>crédito/llave</strong> para el saldo hipotecario al entregar.</span>
+        </div>
+        <div id="entry-list"></div>
+        <div style="display:flex;gap:10px;margin-top:14px;flex-wrap:wrap">
+          <button class="btn btn-sm" onclick="addEntry('single')"><i class="fa-solid fa-plus"></i> Cuota puntual</button>
+          <button class="btn btn-sm" onclick="addEntry('periodic')"><i class="fa-solid fa-arrows-rotate"></i> Cuotas periódicas</button>
+          <button class="btn btn-sm" onclick="addEntry('credit')"><i class="fa-solid fa-landmark"></i> Crédito / llave</button>
+        </div>
+      </div>
+
+      <div class="actions-row">
+        <button class="btn" onclick="loadDemo()"><i class="fa-solid fa-wand-magic-sparkles"></i> Cargar ejemplo (Kristal Blu)</button>
+        <button class="btn btn-primary" onclick="generatePlan()"><i class="fa-solid fa-arrow-right"></i> Generar plan de pagos</button>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════════ -->
+    <!-- VIEW: TRACKER                               -->
+    <!-- ═══════════════════════════════════════════ -->
+    <div class="view" id="view-tracker">
+      <div class="page-title">Plan de pagos</div>
+      <p class="page-sub">Marca las cuotas pagadas y simula la venta en cualquier punto del plan.</p>
+
+      <div class="metric-grid" id="metrics-area"></div>
+
+      <div class="card" style="padding:0;overflow:hidden">
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:18px 24px;border-bottom:1px solid var(--gray-100)">
+          <div class="card-title" style="margin:0"><i class="fa-solid fa-table-list"></i> Cuotas del plan</div>
+          <button class="btn btn-sm" onclick="goView('setup')"><i class="fa-solid fa-pen"></i> Editar plan</button>
+        </div>
+        <div class="table-wrap" style="border:none;border-radius:0">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Fecha</th>
+                <th>Descripción</th>
+                <th>Instrucción</th>
+                <th style="text-align:right">Valor</th>
+                <th>Estado</th>
+                <th>Acción</th>
+              </tr>
+            </thead>
+            <tbody id="payments-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════════ -->
+    <!-- VIEW: QUOTE                                 -->
+    <!-- ═══════════════════════════════════════════ -->
+    <div class="view" id="view-quote">
+      <div id="quote-content">
+        <div style="text-align:center;padding:60px 20px;color:var(--gray-400)">
+          <i class="fa-regular fa-file-lines" style="font-size:40px;margin-bottom:16px;display:block"></i>
+          <div style="font-size:15px">Aún no hay cotización generada.</div>
+          <div style="font-size:13px;margin-top:6px">Usa <strong>Simular venta</strong> en el plan de pagos.</div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- ═══════════════════════════════════════════════ -->
+<!-- MODAL: SIMULACIÓN DE VENTA                      -->
+<!-- ═══════════════════════════════════════════════ -->
+<div class="modal-overlay" id="modal-overlay" onclick="closeModal(event)">
+  <div class="modal" id="modal-box" onclick="event.stopPropagation()">
+    <div id="modal-content"></div>
+  </div>
+</div>
+
+<script>
+/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   STATE
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+let payments = [];
+let entries  = [];
+let checked  = {};
+let proj     = {};
+let agent    = {};
+let saleData = null;
+let eid      = 0;
+
+/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   UTILS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+const fmt = n => Number(n).toLocaleString('es-CO', {
+  style: 'currency', currency: 'COP', minimumFractionDigits: 0, maximumFractionDigits: 0
+});
+const parseCOP = s => parseFloat(String(s).replace(/[^0-9.]/g, '')) || 0;
+
+function addMonths(ym, n) {
+  let [y, m] = ym.split('-').map(Number);
+  m += n;
+  while (m > 12) { m -= 12; y++; }
+  while (m < 1)  { m += 12; y--; }
+  return `${y}-${String(m).padStart(2, '0')}`;
+}
+function monthLabel(ym) {
+  if (!ym) return '';
+  const [y, m] = ym.split('-');
+  return ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'][parseInt(m)-1] + ' ' + y;
+}
+function dateFromYM(ym) {
+  if (!ym) return '';
+  const [y, m] = ym.split('-');
+  const last = new Date(y, m, 0).getDate();
+  return `28/${m}/${y}`;
+}
+function initials(name) {
+  return (name || '').split(' ').slice(0,2).map(w => w[0] || '').join('').toUpperCase() || '?';
+}
+
+/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   NAVIGATION
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+function goView(v) {
+  document.querySelectorAll('.view').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(el => {
+    el.classList.toggle('active', el.dataset.view === v);
+  });
+  document.getElementById(`view-${v}`).classList.add('active');
+  if (v === 'tracker') renderTracker();
+  closeModal();
+}
+
+/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   ENTRY BUILDER
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+function addEntry(type) {
+  entries.push({ id: ++eid, type });
+  renderEntries();
+}
+function removeEntry(id) {
+  entries = entries.filter(e => e.id !== id);
+  renderEntries();
+}
+function renderEntries() {
+  const el = document.getElementById('entry-list');
+  el.innerHTML = '';
+  entries.forEach(e => {
+    const box = document.createElement('div');
+    box.className = 'entry-box';
+    if (e.type === 'single') {
+      box.innerHTML = `
+        <div class="entry-header">
+          <span class="entry-type-label"><i class="fa-solid fa-circle-dot"></i> Cuota puntual</span>
+          <button class="btn btn-xs btn-danger" onclick="removeEntry(${e.id})"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div class="grid-3">
+          <div class="field"><label>Descripción</label><input type="text" id="e${e.id}_d" placeholder="Cuota inicial" value="${e.desc||''}"></div>
+          <div class="field"><label>Mes desde inicio del plan</label><input type="number" id="e${e.id}_m" value="${e.month||0}" min="0"><span class="hint">0 = primer mes del plan</span></div>
+          <div class="field"><label>Valor (COP)</label><input type="text" id="e${e.id}_v" placeholder="50,000,000" value="${e.val||''}"></div>
+        </div>
+        <div class="grid-2" style="margin-top:10px">
+          <div class="field"><label>Instrucción de pago</label><select id="e${e.id}_inst"><option value="Directo al Propietario" ${(e.inst||'')==='Directo al Propietario'?'selected':''}>Directo al Propietario</option><option value="Girar al Encargo en Fiduciaria" ${(e.inst||'')==='Girar al Encargo en Fiduciaria'?'selected':''}>Girar al Encargo en Fiduciaria</option></select></div>
+        </div>`;
+    } else if (e.type === 'periodic') {
+      box.innerHTML = `
+        <div class="entry-header">
+          <span class="entry-type-label"><i class="fa-solid fa-arrows-rotate"></i> Cuotas periódicas</span>
+          <button class="btn btn-xs btn-danger" onclick="removeEntry(${e.id})"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div class="grid-3">
+          <div class="field"><label>Descripción base</label><input type="text" id="e${e.id}_d" placeholder="Cuota mensual" value="${e.desc||'Cuota mensual'}"></div>
+          <div class="field"><label>Mes inicio</label><input type="number" id="e${e.id}_m" value="${e.month||1}" min="0"></div>
+          <div class="field"><label>Cantidad de cuotas</label><input type="number" id="e${e.id}_q" value="${e.qty||24}" min="1"></div>
+        </div>
+        <div class="grid-3" style="margin-top:10px">
+          <div class="field"><label>Valor por cuota</label><input type="text" id="e${e.id}_v" placeholder="1,726,144" value="${e.val||''}"></div>
+          <div class="field"><label>Frecuencia</label><select id="e${e.id}_f"><option value="1" ${(e.freq||1)===1?'selected':''}>Mensual</option><option value="2" ${(e.freq||1)===2?'selected':''}>Bimestral</option><option value="3" ${(e.freq||1)===3?'selected':''}>Trimestral</option></select></div>
+          <div class="field"><label>Instrucción de pago</label><select id="e${e.id}_inst"><option value="Girar al Encargo en Fiduciaria" ${(e.inst||'')==='Girar al Encargo en Fiduciaria'?'selected':''}>Girar al Encargo en Fiduciaria</option><option value="Directo al Propietario" ${(e.inst||'')==='Directo al Propietario'?'selected':''}>Directo al Propietario</option></select></div>
+        </div>`;
+    } else {
+      box.innerHTML = `
+        <div class="entry-header">
+          <span class="entry-type-label"><i class="fa-solid fa-landmark"></i> Crédito hipotecario / pago llave</span>
+          <button class="btn btn-xs btn-danger" onclick="removeEntry(${e.id})"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div class="grid-3">
+          <div class="field"><label>Descripción</label><input type="text" id="e${e.id}_d" placeholder="Crédito hipotecario" value="${e.desc||'Crédito hipotecario'}"></div>
+          <div class="field"><label>Mes desde inicio</label><input type="number" id="e${e.id}_m" value="${e.month||30}" min="0"></div>
+          <div class="field"><label>Plazo crédito (años)</label><input type="number" id="e${e.id}_t" value="${e.term||15}" min="1" max="30"></div>
+        </div>
+        <div class="grid-2" style="margin-top:10px">
+          <div class="field"><label>Valor del crédito</label><input type="text" id="e${e.id}_v" placeholder="298,739,336" value="${e.val||''}"></div>
+          <div class="field"><label>Instrucción de pago</label><select id="e${e.id}_inst"><option value="Girar al Encargo en Fiduciaria">Girar al Encargo en Fiduciaria</option><option value="Directo al Propietario">Directo al Propietario</option></select></div>
+        </div>`;
+    }
+    el.appendChild(box);
+  });
+}
+
+function readEntries() {
+  return entries.map(e => {
+    const g = id => { const x = document.getElementById(id); return x ? x.value : ''; };
+    return {
+      ...e,
+      desc:  g(`e${e.id}_d`),
+      month: parseInt(g(`e${e.id}_m`)) || 0,
+      val:   parseCOP(g(`e${e.id}_v`)),
+      qty:   parseInt(g(`e${e.id}_q`)) || 1,
+      freq:  parseInt(g(`e${e.id}_f`)) || 1,
+      term:  parseInt(g(`e${e.id}_t`)) || 15,
+      inst:  g(`e${e.id}_inst`) || 'Directo al Propietario'
+    };
+  });
+}
+
+/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   GENERATE PLAN
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+function readAgent() {
+  return {
+    name:    document.getElementById('ag-name').value,
+    company: document.getElementById('ag-company').value,
+    role:    document.getElementById('ag-role').value,
+    phone:   document.getElementById('ag-phone').value,
+    email:   document.getElementById('ag-email').value,
+  };
+}
+
+function generatePlan() {
+  agent = readAgent();
+  proj = {
+    name:      document.getElementById('p-name').value || 'Proyecto',
+    total:     parseCOP(document.getElementById('p-total').value),
+    city:      document.getElementById('p-city').value,
+    start:     document.getElementById('p-start').value,
+    delivery:  document.getElementById('p-delivery').value,
+    resources: document.getElementById('p-resources').value,
+  };
+  if (!proj.total || !proj.start) {
+    alert('Completa el valor total y la fecha de inicio del plan de pagos.');
+    return;
+  }
+  const es = readEntries();
+  payments = [];
+  let idx = 1;
+  es.forEach(e => {
+    if (e.type === 'single') {
+      payments.push({ idx: idx++, ym: addMonths(proj.start, e.month), desc: e.desc || 'Cuota', amount: e.val, isCredit: false, creditTerm: null, inst: e.inst });
+    } else if (e.type === 'periodic') {
+      for (let i = 0; i < e.qty; i++) {
+        payments.push({ idx: idx++, ym: addMonths(proj.start, e.month + i * e.freq), desc: `${e.desc || 'Cuota'} ${i+1}/${e.qty}`, amount: e.val, isCredit: false, creditTerm: null, inst: e.inst });
+      }
+    } else {
+      payments.push({ idx: idx++, ym: addMonths(proj.start, e.month), desc: e.desc || 'Crédito', amount: e.val, isCredit: true, creditTerm: e.term, inst: e.inst });
+    }
+  });
+  payments.sort((a, b) => a.ym.localeCompare(b.ym));
+  payments.forEach((p, i) => p.idx = i + 1);
+  checked = {};
+  const nb = document.getElementById('nb-tracker');
+  nb.textContent = payments.length;
+  nb.style.display = 'inline-block';
+  goView('tracker');
+}
+
+/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   TRACKER
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+function renderTracker() {
+  const paidAmt  = payments.filter(p => checked[p.idx] && !p.isCredit).reduce((s,p) => s + p.amount, 0);
+  const planAmt  = payments.filter(p => !p.isCredit).reduce((s,p) => s + p.amount, 0);
+  const paidCnt  = Object.values(checked).filter(Boolean).length;
+  const pct      = planAmt > 0 ? Math.round(paidAmt / planAmt * 100) : 0;
+  const pending  = planAmt - paidAmt;
+
+  document.getElementById('metrics-area').innerHTML = `
+    <div class="metric"><div class="m-label">Total invertido</div><div class="m-value blue">${fmt(paidAmt)}</div></div>
+    <div class="metric"><div class="m-label">Pendiente plan</div><div class="m-value">${fmt(pending)}</div></div>
+    <div class="metric"><div class="m-label">Cuotas pagadas</div><div class="m-value">${paidCnt} <span style="font-size:13px;color:var(--gray-400)">/ ${payments.length}</span></div></div>
+    <div class="metric"><div class="m-label">Avance del plan</div><div class="m-value green">${pct}%</div><div class="m-sub" style="margin-top:6px;background:var(--gray-100);border-radius:4px;height:4px;overflow:hidden"><div style="width:${pct}%;background:var(--teal);height:4px;border-radius:4px;transition:width .4s"></div></div></div>`;
+
+  const tbody = document.getElementById('payments-body');
+  tbody.innerHTML = '';
+  payments.forEach(p => {
+    const isPaid = !!checked[p.idx];
+    const tr = document.createElement('tr');
+    if (isPaid) tr.classList.add('row-paid');
+    tr.innerHTML = `
+      <td>${p.idx}</td>
+      <td style="white-space:nowrap">${dateFromYM(p.ym)}</td>
+      <td>${p.desc}${p.isCredit ? ` <span class="badge badge-credit">crédito ${p.creditTerm}a</span>` : ''}</td>
+      <td><span style="font-size:11px;color:var(--gray-400)">${p.inst || ''}</span></td>
+      <td style="text-align:right;font-weight:600">${fmt(p.amount)}</td>
+      <td>${isPaid ? '<span class="badge badge-paid">Pagado</span>' : '<span class="badge badge-pending">Pendiente</span>'}</td>
+      <td>
+        <div style="display:flex;align-items:center;gap:8px">
+          <label style="display:flex;align-items:center;gap:5px;cursor:pointer;font-size:12px;white-space:nowrap">
+            <input type="checkbox" ${isPaid ? 'checked' : ''} onchange="toggleCheck(${p.idx}, this.checked)">
+            Marcar pago
+          </label>
+          <button class="badge-sell" onclick="openSaleModal(${p.idx})">
+            <i class="fa-solid fa-chart-line" style="font-size:11px;margin-right:3px"></i>Simular venta
+          </button>
+        </div>
+      </td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+function toggleCheck(idx, val) {
+  checked[idx] = val;
+  renderTracker();
+}
+
+/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   SALE MODAL
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+function openSaleModal(afterIdx) {
+  const realPaid  = payments.filter(p => p.idx <= afterIdx && !p.isCredit && checked[p.idx]).reduce((s,p) => s + p.amount, 0);
+  const remaining = payments.filter(x => x.idx > afterIdx && !x.isCredit);
+  const remTotal  = remaining.reduce((s,x) => s + x.amount, 0);
+  const creditP   = payments.find(x => x.isCredit);
+  const p         = payments.find(x => x.idx === afterIdx);
+
+  document.getElementById('modal-content').innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:4px">
+      <div class="modal-title"><i class="fa-solid fa-chart-line" style="color:var(--blue)"></i> Simulación de venta</div>
+      <button class="btn btn-xs" onclick="closeModal()"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div class="modal-sub">Mes de cesión: <strong>${monthLabel(p ? p.ym : '')}</strong> · ${proj.name}</div>
+
+    <div class="card-title" style="margin-bottom:10px"><i class="fa-solid fa-user"></i> Datos del cliente comprador</div>
+    <div class="grid-3" style="margin-bottom:10px">
+      <div class="field"><label>Nombre completo</label><input type="text" id="cl-name" placeholder="María García"></div>
+      <div class="field"><label>Teléfono / WhatsApp</label><input type="text" id="cl-phone" placeholder="+57 300 000 0000"></div>
+      <div class="field"><label>Correo electrónico</label><input type="email" id="cl-email" placeholder="cliente@correo.com"></div>
+    </div>
+    <div class="grid-2" style="margin-bottom:18px">
+      <div class="field"><label>Ciudad</label><input type="text" id="cl-city" placeholder="Cartagena"></div>
+      <div class="field"><label>Nota para la cotización (opcional)</label><input type="text" id="cl-notes" placeholder="Inversionista · interés en suite"></div>
+    </div>
+
+    <div class="divider"></div>
+    <div class="card-title" style="margin-bottom:10px"><i class="fa-solid fa-coins"></i> Estado de la inversión al momento de ceder</div>
+    <div style="background:var(--gray-50);border:1px solid var(--gray-200);border-radius:var(--radius-md);padding:14px;margin-bottom:16px">
+      <div class="data-row"><span class="dr-label">Capital propio invertido a la fecha</span><span class="dr-value blue">${fmt(realPaid)}</span></div>
+      <div class="data-row"><span class="dr-label">Cuotas restantes para el comprador</span><span class="dr-value">${remaining.length} cuotas · ${fmt(remTotal)}</span></div>
+      ${creditP ? `<div class="data-row"><span class="dr-label">Crédito hipotecario pendiente</span><span class="dr-value">${fmt(creditP.amount)} · ${creditP.creditTerm} años</span></div>` : ''}
+    </div>
+
+    <div class="field" style="margin-bottom:16px">
+      <label>Precio de cesión — lo que le cobras al comprador (COP)</label>
+      <input type="text" id="s-price" placeholder="450,000,000" oninput="calcSale(${afterIdx})" style="font-size:16px;font-weight:600;color:var(--blue)">
+    </div>
+
+    <div class="card-title" style="margin-bottom:10px"><i class="fa-solid fa-receipt"></i> Costos de venta</div>
+    <div class="cost-block">
+      <div class="cost-header">
+        <div><div class="cost-name">Gastos administrativos de cesión</div><div class="cost-hint">Escritura, notaría, trámites fiducia</div></div>
+        <div class="pct-input-wrap"><input type="number" class="pct-input" id="s-admin" value="1.5" min="0" step="0.1" oninput="calcSale(${afterIdx})"><span class="pct-label">%</span></div>
+      </div>
+      <div class="cost-result" id="r-admin">Ingresa el precio de cesión para calcular</div>
+    </div>
+    <div class="cost-block">
+      <div class="cost-header">
+        <div><div class="cost-name">Penalidad de cesión</div><div class="cost-hint">Según contrato — ingresa 0 si no aplica</div></div>
+        <div class="pct-input-wrap"><input type="number" class="pct-input" id="s-pen" value="0" min="0" step="0.1" oninput="calcSale(${afterIdx})"><span class="pct-label">%</span></div>
+      </div>
+      <div class="cost-result" id="r-pen">Ingresa el precio de cesión para calcular</div>
+    </div>
+    <div class="cost-block">
+      <div class="cost-header">
+        <div><div class="cost-name">Comisión del asesor inmobiliario</div><div class="cost-hint">Negociable · típico 2% – 3%</div></div>
+        <div class="pct-input-wrap"><input type="number" class="pct-input" id="s-comm" value="3" min="0" step="0.1" oninput="calcSale(${afterIdx})"><span class="pct-label">%</span></div>
+      </div>
+      <div class="cost-result" id="r-comm">Ingresa el precio de cesión para calcular</div>
+    </div>
+
+    <div id="sale-result-area"></div>
+
+    <div class="actions-row">
+      <button class="btn" onclick="closeModal()">Cancelar</button>
+      <button class="btn btn-success" id="btn-make-quote" disabled onclick="buildQuote(${afterIdx})">
+        <i class="fa-solid fa-file-invoice"></i> Generar cotización
+      </button>
+    </div>`;
+
+  document.getElementById('modal-overlay').classList.add('open');
+}
+
+function closeModal(e) {
+  if (!e || e.target === document.getElementById('modal-overlay')) {
+    document.getElementById('modal-overlay').classList.remove('open');
+  }
+}
+
+/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   CALC SALE
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+function calcSale(afterIdx) {
+  const sp       = parseCOP(document.getElementById('s-price').value);
+  const adminPct = (parseFloat(document.getElementById('s-admin').value) || 0) / 100;
+  const penPct   = (parseFloat(document.getElementById('s-pen').value)   || 0) / 100;
+  const commPct  = (parseFloat(document.getElementById('s-comm').value)  || 0) / 100;
+
+  const adminAmt = sp * adminPct;
+  const penAmt   = sp * penPct;
+  const commAmt  = sp * commPct;
+
+  const upd = (id, amt, pct) => {
+    const el = document.getElementById(id);
+    if (el && sp > 0) {
+      el.innerHTML = `<span style="color:var(--red);font-weight:600">−${fmt(amt)}</span> · ${(pct*100).toFixed(1)}% sobre precio de cesión`;
+      el.classList.add('has-value');
+    }
+  };
+  upd('r-admin', adminAmt, adminPct);
+  upd('r-pen',   penAmt,   penPct);
+  upd('r-comm',  commAmt,  commPct);
+
+  if (!sp) {
+    document.getElementById('sale-result-area').innerHTML = '';
+    document.getElementById('btn-make-quote').disabled = true;
+    return;
+  }
+
+  const realPaid   = payments.filter(p => p.idx <= afterIdx && !p.isCredit && checked[p.idx]).reduce((s,p) => s + p.amount, 0);
+  const totalCosts = adminAmt + penAmt + commAmt;
+  const net        = sp - totalCosts;
+  const gain       = net - realPaid;
+  const gainPct    = realPaid > 0 ? (gain / realPaid * 100) : 0;
+
+  const cfs = [];
+  payments.filter(p => !p.isCredit && checked[p.idx]).forEach(p => cfs.push(-p.amount));
+  cfs.push(net);
+  const tirM = irr(cfs);
+  const tirA = tirM !== null ? Math.pow(1 + tirM, 12) - 1 : null;
+
+  const client = {
+    name:  document.getElementById('cl-name').value,
+    phone: document.getElementById('cl-phone').value,
+    email: document.getElementById('cl-email').value,
+    city:  document.getElementById('cl-city').value,
+    notes: document.getElementById('cl-notes').value
+  };
+
+  saleData = { afterIdx, sp, adminAmt, adminPct, penAmt, penPct, commAmt, commPct, totalCosts, net, gain, gainPct, tirA, realPaid, p: payments.find(x => x.idx === afterIdx), client };
+  document.getElementById('btn-make-quote').disabled = false;
+
+  document.getElementById('sale-result-area').innerHTML = `
+    <div class="divider"></div>
+    <div class="data-row"><span class="dr-label">Precio de cesión bruto</span><span class="dr-value">${fmt(sp)}</span></div>
+    <div class="data-row"><span class="dr-label">Total costos de venta</span><span class="dr-value red">−${fmt(totalCosts)}</span></div>
+    <div class="data-row"><span class="dr-label">Neto recibido</span><span class="dr-value">${fmt(net)}</span></div>
+    <div class="data-row"><span class="dr-label">Capital propio invertido</span><span class="dr-value blue">${fmt(realPaid)}</span></div>
+    <div class="data-row" style="padding:12px 0"><span class="dr-label" style="font-weight:600">Ganancia neta</span><span class="dr-value ${gain>=0?'green':'red'}" style="font-size:16px">${gain>=0?'+':''}${fmt(gain)} <span style="font-size:12px;font-weight:400">(${gainPct.toFixed(1)}%)</span></span></div>
+    <div class="tir-hero">
+      <div class="tir-number ${tirA!==null&&tirA>=0?'positive':'negative'}">${tirA !== null ? (tirA*100).toFixed(2)+'%' : 'N/D'}</div>
+      <div class="tir-label">TIR anual efectiva sobre capital propio invertido</div>
+    </div>`;
+}
+
+/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   IRR (Newton-Raphson)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+function irr(cf, guess = 0.01, maxIt = 300, tol = 1e-9) {
+  let r = guess;
+  for (let i = 0; i < maxIt; i++) {
+    let f = 0, df = 0;
+    cf.forEach((c, t) => {
+      const d = Math.pow(1 + r, t);
+      f  += c / d;
+      df += (-t * c) / Math.pow(1 + r, t + 1);
+    });
+    if (Math.abs(df) < 1e-15) return null;
+    const nr = r - f / df;
+    if (Math.abs(nr - r) < tol) return nr;
+    r = nr;
+  }
+  return null;
+}
+
+/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   BUILD QUOTE (pantalla)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+function buildQuote(afterIdx) {
+  if (!saleData) return;
+  closeModal();
+  const { sp, adminAmt, adminPct, penAmt, penPct, commAmt, commPct, totalCosts, net, gain, gainPct, tirA, realPaid, client } = saleData;
+  const ag        = agent.name ? agent : readAgent();
+  const remaining = payments.filter(x => x.idx > afterIdx && !x.isCredit);
+  const remTotal  = remaining.reduce((s, x) => s + x.amount, 0);
+  const creditP   = payments.find(x => x.isCredit);
+  const saving    = proj.total - sp;
+  const discPct   = (saving / proj.total * 100).toFixed(1);
+  const p         = saleData.p;
+  const resURL    = proj.resources;
+  const stepN     = remaining.length > 0 ? 3 : 2;
+
+  document.getElementById('quote-content').innerHTML = `
+    ${client.name || client.phone ? `
+    <div class="client-card">
+      <div class="client-avatar">${initials(client.name)}</div>
+      <div style="flex:1">
+        <div style="font-size:14px;font-weight:600;color:var(--navy)">${client.name || 'Cliente'}</div>
+        <div style="font-size:12px;color:var(--gray-400);margin-top:2px">${[client.phone,client.email,client.city].filter(Boolean).join(' · ')}</div>
+        ${client.notes ? `<div style="font-size:11px;color:var(--gray-400);margin-top:2px;font-style:italic">${client.notes}</div>` : ''}
+      </div>
+      <div style="font-size:11px;color:var(--gray-400);text-align:right">Cotización<br><strong>${monthLabel(p ? p.ym : '')}</strong></div>
+    </div>` : ''}
+
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:20px">
+        <div>
+          <div style="font-family:var(--font-display);font-size:22px;color:var(--navy)">${proj.name}</div>
+          <div style="font-size:13px;color:var(--gray-400);margin-top:3px">${proj.city} · Cesión de derechos fiduciarios</div>
+        </div>
+        <div style="text-align:right;font-size:12px;color:var(--gray-400)">
+          <div>Cotización privada</div>
+          <div style="font-weight:600;color:var(--gray-800)">${monthLabel(p ? p.ym : '')}</div>
+        </div>
+      </div>
+
+      <div class="saving-banner">
+        <div class="sb-left">
+          <div class="sb-title"><i class="fa-solid fa-tag" style="margin-right:6px"></i>Ahorro vs. constructora: ${discPct}% menos</div>
+          <div class="sb-sub">Precio constructora: ${fmt(proj.total)}</div>
+        </div>
+        <div class="sb-right">−${fmt(saving)}</div>
+      </div>
+
+      <div class="compare-grid">
+        <div class="compare-card">
+          <div class="cc-label">Precio constructora</div>
+          <div class="cc-value">${fmt(proj.total)}</div>
+          <div class="cc-sub">Valor escrituración hoy en sala de ventas</div>
+        </div>
+        <div class="compare-card featured">
+          <div class="best-badge"><i class="fa-solid fa-star" style="margin-right:4px"></i>Mejor precio disponible</div>
+          <div class="cc-label">Precio por cesión</div>
+          <div class="cc-value blue">${fmt(sp)}</div>
+          <div class="cc-sub" style="color:var(--teal)">${discPct}% por debajo del mercado · ya con valorización</div>
+        </div>
+      </div>
+
+      <div class="card-title"><i class="fa-solid fa-sitemap"></i> Estructura de pago para el comprador</div>
+      <div class="flow-step">
+        <div class="step-circle sc-blue">1</div>
+        <div class="step-body">
+          <div class="step-title">Pago al inversionista cedente</div>
+          <div class="step-sub">Capital que ya fue aportado a la constructora · se desembolsa al momento de firmar la cesión</div>
+        </div>
+        <div class="step-amount" style="color:var(--blue)">${fmt(realPaid)}</div>
+      </div>
+      ${remaining.length > 0 ? `
+      <div class="flow-step">
+        <div class="step-circle sc-amber">2</div>
+        <div class="step-body">
+          <div class="step-title">Cuotas restantes a la constructora</div>
+          <div class="step-sub">${remaining.length} cuotas · ${fmt(remTotal)} · el comprador asume directamente</div>
+        </div>
+        <div class="step-amount" style="color:var(--amber)">${fmt(remTotal)}</div>
+      </div>` : ''}
+      ${creditP ? `
+      <div class="flow-step">
+        <div class="step-circle sc-green">${stepN}</div>
+        <div class="step-body">
+          <div class="step-title">Crédito hipotecario en entrega</div>
+          <div class="step-sub">Se financia con entidad bancaria · plazo ${creditP.creditTerm} años · se recomienda pre-aprobación previa</div>
+        </div>
+        <div class="step-amount" style="color:var(--teal)">${fmt(creditP.amount)}</div>
+      </div>` : ''}
+      <div class="divider"></div>
+      <div class="data-row" style="padding:12px 0">
+        <span class="dr-label" style="font-size:14px;font-weight:600">Total desembolso comprador</span>
+        <span class="dr-value blue" style="font-size:18px">${fmt(sp)}</span>
+      </div>
+
+      ${resURL ? `
+      <a href="${resURL}" target="_blank" class="resource-link-box">
+        <i class="fa-solid fa-photo-film rl-icon"></i>
+        <div class="rl-text">
+          <div class="rl-title">Ver recursos visuales del proyecto</div>
+          <div class="rl-sub">Renders, video, tour 360°, ficha técnica · clic para abrir</div>
+        </div>
+        <i class="fa-solid fa-arrow-up-right-from-square rl-arrow"></i>
+      </a>` : ''}
+    </div>
+
+    ${remaining.length > 0 ? `
+    <div class="card">
+      <div class="card-title"><i class="fa-solid fa-calendar-days"></i> Cuotas restantes a la constructora (las asumes como comprador)</div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>#</th><th>Fecha</th><th>Descripción</th><th>Instrucción de pago</th><th style="text-align:right">Valor</th></tr></thead>
+          <tbody>${remaining.map((x,i) => `
+            <tr>
+              <td>${i+1}</td>
+              <td>${dateFromYM(x.ym)}</td>
+              <td>${x.desc}</td>
+              <td style="font-size:11px;color:var(--gray-400)">${x.inst||''}</td>
+              <td style="text-align:right;font-weight:600">${fmt(x.amount)}</td>
+            </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>` : ''}
+
+    <div class="card">
+      <div class="card-title"><i class="fa-solid fa-chart-line"></i> Retorno del inversionista</div>
+      <div class="tir-hero">
+        <div class="tir-number ${tirA!==null&&tirA>=0?'positive':'negative'}">${tirA !== null ? (tirA*100).toFixed(2)+'%' : 'N/D'}</div>
+        <div class="tir-label">TIR anual efectiva sobre capital propio invertido</div>
+      </div>
+      <div class="data-row"><span class="dr-label">Capital comprometido por el inversionista</span><span class="dr-value blue">${fmt(realPaid)}</span></div>
+      <div class="data-row"><span class="dr-label">Gastos adm. de cesión (${(adminPct*100).toFixed(1)}%)</span><span class="dr-value red">−${fmt(adminAmt)}</span></div>
+      ${penPct>0 ? `<div class="data-row"><span class="dr-label">Penalidad de cesión (${(penPct*100).toFixed(1)}%)</span><span class="dr-value red">−${fmt(penAmt)}</span></div>` : ''}
+      <div class="data-row"><span class="dr-label">Comisión asesor inmobiliario (${(commPct*100).toFixed(1)}%)</span><span class="dr-value red">−${fmt(commAmt)}</span></div>
+      <div class="data-row"><span class="dr-label">Neto recibido por el vendedor</span><span class="dr-value">${fmt(net)}</span></div>
+      <div class="data-row" style="padding:12px 0"><span class="dr-label" style="font-weight:600">Ganancia neta</span><span class="dr-value green" style="font-size:18px">+${fmt(gain)} <span style="font-size:13px;font-weight:400">(${gainPct.toFixed(1)}%)</span></span></div>
+    </div>
+
+    ${ag.name || ag.company ? `
+    <div class="agent-strip">
+      <div class="agent-avatar">${initials(ag.name)}</div>
+      <div style="flex:1">
+        <div class="agent-name">${ag.name || ag.company}</div>
+        <div class="agent-sub">${ag.role || 'Asesor inmobiliario'}${ag.company ? ' · ' + ag.company : ''}</div>
+        <div class="agent-sub">${[ag.phone, ag.email].filter(Boolean).join(' · ')}</div>
+      </div>
+      <div style="font-size:11px;color:var(--gray-400)">Agente responsable</div>
+    </div>` : ''}
+
+    <div class="disclaimer">
+      <i class="fa-solid fa-triangle-exclamation" style="margin-right:6px"></i>
+      Este documento es de carácter informativo y no constituye asesoría financiera, jurídica ni compromiso de rentabilidad. Los valores y condiciones están sujetos a verificación notarial y aprobación bancaria. Se recomienda consultar con un asesor antes de tomar decisiones de inversión.
+    </div>
+
+    <div class="actions-row" style="margin-top:20px">
+      <button class="btn" onclick="goView('tracker')"><i class="fa-solid fa-arrow-left"></i> Volver al plan</button>
+      <button class="btn btn-navy" onclick="exportPDF()"><i class="fa-solid fa-file-pdf"></i> Exportar PDF</button>
+    </div>`;
+
+  goView('quote');
+}
+
+/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   EXPORT PDF
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+function exportPDF() {
+  if (!saleData || !window.jspdf) { alert('Error cargando librería PDF.'); return; }
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  const { sp, adminAmt, adminPct, penAmt, penPct, commAmt, commPct, totalCosts, net, gain, gainPct, tirA, realPaid, client, afterIdx } = saleData;
+  const ag        = agent.name ? agent : readAgent();
+  const remaining = payments.filter(x => x.idx > afterIdx && !x.isCredit);
+  const remTotal  = remaining.reduce((s, x) => s + x.amount, 0);
+  const creditP   = payments.find(x => x.isCredit);
+  const saving    = proj.total - sp;
+  const discPct   = (saving / proj.total * 100).toFixed(1);
+  const p         = saleData.p;
+  const W = 210, M = 16, CW = W - M * 2;
+  let y = 0;
+
+  const nl   = (h = 6)  => { y += h; };
+  const line = (c = [220,225,235]) => { doc.setDrawColor(...c); doc.setLineWidth(0.25); doc.line(M, y, W - M, y); };
+  const box  = (x, yy, w, h, r, fill) => { doc.setFillColor(...fill); doc.roundedRect(x, yy, w, h, r, r, 'F'); };
+  const txt  = (t, x, yy, sz, clr, align = 'left', bold = false) => {
+    doc.setFontSize(sz); doc.setTextColor(...clr); doc.setFont('helvetica', bold ? 'bold' : 'normal');
+    if (align === 'right')  doc.text(String(t), x, yy, { align: 'right' });
+    else if (align === 'center') doc.text(String(t), x, yy, { align: 'center' });
+    else doc.text(String(t), x, yy);
+  };
+
+  /* — Header — */
+  box(0, 0, W, 32, 0, [11, 31, 58]);
+  txt('COTIZACIÓN DE INVERSIÓN', W/2, 9, 8, [130,175,230], 'center', true);
+  txt('CESIÓN DE DERECHOS FIDUCIARIOS', W/2, 14, 10, [255,255,255], 'center', true);
+  txt(proj.name, W/2, 21, 12, [180,215,255], 'center', true);
+  txt(`${proj.city}  ·  ${monthLabel(p ? p.ym : '')}`, W/2, 27, 8, [110,150,200], 'center');
+  y = 37;
+
+  /* — Client block — */
+  if (client.name || client.phone) {
+    box(M, y, CW, client.notes ? 20 : 16, 3, [238, 245, 255]);
+    txt('PREPARADO PARA', M + 5, y + 5, 7, [30, 80, 160], undefined, true);
+    txt(client.name || 'Cliente', M + 5, y + 11, 11, [11, 31, 58], undefined, true);
+    const ci = [client.phone, client.email, client.city].filter(Boolean).join('  ·  ');
+    if (ci) txt(ci, M + 5, y + 16, 7.5, [80, 110, 160]);
+    if (client.notes) txt(client.notes, M + 5, y + 20, 7, [110, 130, 160]);
+    y += client.notes ? 26 : 22;
+  }
+
+  /* — Saving banner — */
+  box(M, y, CW, 16, 3, [224, 245, 238]);
+  txt('AHORRO VS. CONSTRUCTORA', M + 5, y + 5.5, 7, [8, 80, 60], undefined, true);
+  txt(`Constructora: ${fmt(proj.total)}`, M + 5, y + 11, 8, [20, 100, 80]);
+  txt(`−${fmt(saving)} (${discPct}% menos)`, W - M - 3, y + 11, 11, [13, 120, 94], 'right', true);
+  y += 20;
+
+  /* — 4 KPI cards — */
+  const q = (CW - 9) / 4;
+  const kpi = (label, val, x, w, bg, tc, vc) => {
+    box(x, y, w, 19, 3, bg);
+    txt(label, x + w / 2, y + 6, 6.5, tc, 'center', true);
+    txt(val, x + w / 2, y + 14.5, 9, vc, 'center', true);
+  };
+  kpi('Precio cesión',   fmt(sp),           M,           q, [235,244,255], [60,100,160],  [22,80,165]);
+  kpi('Capital invertido', fmt(realPaid),   M+q+3,       q, [238,250,242], [30,100,70],   [13,120,94]);
+  kpi('Ganancia neta',  `+${fmt(gain)}`,    M+q*2+6,     q, [238,250,242], [30,100,70],   [13,120,94]);
+  const tc2 = tirA && tirA >= 0 ? [13,120,94] : [154,47,47];
+  kpi('TIR anual', tirA ? (tirA*100).toFixed(2)+'%' : 'N/D', M+q*3+9, q, [238,250,242], [30,100,70], tc2);
+  y += 23;
+
+  /* — Structure — */
+  nl(2);
+  txt('ESTRUCTURA DE PAGO PARA EL COMPRADOR', M, y, 8, [80,90,110], undefined, true);
+  nl(5); line(); nl(2);
+
+  const step = (num, title, sub, amt, sc) => {
+    const fc = sc==='b' ? [235,244,255] : sc==='a' ? [253,242,224] : [224,245,238];
+    const tc = sc==='b' ? [22,80,165]  : sc==='a' ? [185,122,16]  : [13,120,94];
+    box(M, y-3.5, 8, 9, 4, fc);
+    txt(String(num), M+4, y+3, 9, tc, 'center', true);
+    txt(title, M + 11, y+1, 9, [20,30,50], undefined, true);
+    txt(sub, M + 11, y+6, 7, [120,130,150]);
+    txt(fmt(amt), W-M, y+3, 9, tc, 'right', true);
+    nl(11); line([230,235,245]); nl(2);
+  };
+  step(1, 'Pago al inversionista cedente', 'Desembolso inmediato al firmar la cesión', realPaid, 'b');
+  if (remaining.length > 0) step(2, 'Cuotas restantes a la constructora', `${remaining.length} cuotas  ·  asumidas por el comprador`, remTotal, 'a');
+  if (creditP) step(remaining.length > 0 ? 3 : 2, 'Crédito hipotecario en entrega', `${creditP.creditTerm} años  ·  requiere aprobación bancaria previa`, creditP.amount, 'g');
+  txt('TOTAL DESEMBOLSO COMPRADOR', M, y+1, 9, [20,30,50], undefined, true);
+  txt(fmt(sp), W-M, y+1, 11, [22,80,165], 'right', true);
+  y += 8; nl(4);
+
+  /* — Remaining payments table — */
+  if (remaining.length > 0 && y < 215) {
+    txt('PLAN DE CUOTAS RESTANTES A LA CONSTRUCTORA', M, y, 8, [80,90,110], undefined, true);
+    nl(5); line([200,210,225]); nl(2);
+    txt('#', M+2, y, 7, [100,110,130], undefined, true);
+    txt('Fecha', M+10, y, 7, [100,110,130], undefined, true);
+    txt('Descripción', M+35, y, 7, [100,110,130], undefined, true);
+    txt('Instrucción', M+110, y, 7, [100,110,130], undefined, true);
+    txt('Valor', W-M, y, 7, [100,110,130], 'right', true);
+    nl(5); line(); nl(2);
+    remaining.slice(0, 10).forEach((r, i) => {
+      if (y > 268) { doc.addPage(); y = 20; }
+      if (i % 2 === 0) box(M, y-3, CW, 6.5, 0, [248,250,253]);
+      txt(String(i+1), M+2, y+1, 7.5, [70,80,100]);
+      txt(dateFromYM(r.ym), M+10, y+1, 7.5, [70,80,100]);
+      const desc = r.desc.length > 40 ? r.desc.slice(0,40)+'…' : r.desc;
+      txt(desc, M+35, y+1, 7.5, [70,80,100]);
+      const inst = (r.inst||'').length > 25 ? (r.inst||'').slice(0,25)+'…' : (r.inst||'');
+      txt(inst, M+110, y+1, 7, [130,140,155]);
+      txt(fmt(r.amount), W-M, y+1, 7.5, [13,120,94], 'right', true);
+      nl(6);
+    });
+    if (remaining.length > 10) { txt(`… y ${remaining.length-10} cuotas adicionales`, M, y, 7, [140,150,165]); nl(7); }
+    nl(3);
+  }
+
+  /* — TIR block — */
+  if (y > 248) { doc.addPage(); y = 20; }
+  txt('RETORNO DEL INVERSIONISTA', M, y, 8, [80,90,110], undefined, true);
+  nl(5);
+  box(M, y, CW, 22, 3, [224,245,238]);
+  txt('TIR ANUAL EFECTIVA SOBRE CAPITAL PROPIO', W/2, y+7, 7.5, [8,80,60], 'center', true);
+  txt(tirA ? (tirA*100).toFixed(2)+'%' : 'N/D', W/2, y+18, 18, tirA && tirA>=0 ? [13,120,94] : [154,47,47], 'center', true);
+  y += 26; nl(2);
+
+  const rw = (l, v, vc) => { line([220,225,235]); nl(2); txt(l,M,y,8,[80,90,110]); txt(v,W-M,y,8,vc||[30,35,50],'right',true); nl(5); };
+  rw('Capital comprometido', fmt(realPaid), [22,80,165]);
+  rw(`Gastos adm. de cesión (${(adminPct*100).toFixed(1)}%)`, `−${fmt(adminAmt)}`, [154,47,47]);
+  if (penPct > 0) rw(`Penalidad de cesión (${(penPct*100).toFixed(1)}%)`, `−${fmt(penAmt)}`, [154,47,47]);
+  rw(`Comisión asesor inmobiliario (${(commPct*100).toFixed(1)}%)`, `−${fmt(commAmt)}`, [154,47,47]);
+  rw('Neto recibido', fmt(net), [30,35,50]);
+  rw('Ganancia neta', `+${fmt(gain)} (${gainPct.toFixed(1)}%)`, [13,120,94]);
+  nl(2);
+
+  /* — Resources link — */
+  if (proj.resources && y < 255) {
+    box(M, y, CW, 13, 3, [11, 31, 58]);
+    txt('VER RECURSOS VISUALES DEL PROYECTO', M+5, y+5.5, 7.5, [180,215,255], undefined, true);
+    txt(proj.resources.length > 70 ? proj.resources.slice(0,70)+'…' : proj.resources, M+5, y+10.5, 7, [130,170,220]);
+    y += 17; nl(2);
+  }
+
+  /* — Agent footer — */
+  if (ag.name || ag.company) {
+    if (y > 262) { doc.addPage(); y = 20; }
+    const agH = 18;
+    box(M, y, CW, agH, 3, [245, 248, 254]);
+    box(M+3, y+4, 10, 10, 5, [11,31,58]);
+    txt(initials(ag.name), M+8, y+10.5, 8, [255,255,255], 'center', true);
+    txt(ag.name || ag.company, M+16, y+8, 9.5, [20,30,55], undefined, true);
+    txt(`${ag.role||'Asesor inmobiliario'}${ag.company ? '  ·  '+ag.company : ''}`, M+16, y+13.5, 7.5, [100,110,140]);
+    if (ag.phone || ag.email) txt([ag.phone,ag.email].filter(Boolean).join('  ·  '), M+16, y+17, 7, [120,130,155]);
+    txt('Agente responsable', W-M-3, y+11, 7, [150,160,180], 'right');
+    y += agH + 4;
+  }
+
+  /* — Disclaimer — */
+  nl(2);
+  box(M, y, CW, 12, 2, [248,248,250]);
+  txt('Este documento es informativo y no constituye asesoría financiera, jurídica ni compromiso de rentabilidad. Verifique con un asesor antes de tomar decisiones.', M+4, y+5, 6.5, [140,150,165]);
+  txt('Los valores están sujetos a verificación notarial y aprobación bancaria.', M+4, y+9.5, 6.5, [140,150,165]);
+
+  const safeName = s => (s||'').replace(/[^a-zA-Z0-9]/g,'_').slice(0,25);
+  doc.save(`cotizacion_${safeName(client.name||'cliente')}_${safeName(proj.name)}_${p ? p.ym : 'cesion'}.pdf`);
+}
+
+/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   DEMO DATA (Kristal Blu inspired)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+function loadDemo() {
+  document.getElementById('ag-name').value    = 'Carlos Mejía';
+  document.getElementById('ag-company').value = 'Gestión Inmobiliaria S.A.S';
+  document.getElementById('ag-role').value    = 'Asesor inmobiliario senior';
+  document.getElementById('ag-phone').value   = '+57 310 444 5566';
+  document.getElementById('ag-email').value   = 'carlos.mejia@gestioninmobiliaria.co';
+  document.getElementById('p-name').value     = 'Kristal Blu — KLA2 5C';
+  document.getElementById('p-total').value    = '542,141,000';
+  document.getElementById('p-city').value     = 'Cartagena de Indias';
+  document.getElementById('p-start').value    = '2026-01';
+  document.getElementById('p-delivery').value = '2028-07';
+  document.getElementById('p-resources').value = 'https://kristalblu.com.co';
+  entries = []; eid = 0;
+  [
+    { id: ++eid, type: 'single',   desc: 'Cuota 1 — Directo al Propietario', month: 0,  val: '50,062,017', inst: 'Directo al Propietario' },
+    { id: ++eid, type: 'single',   desc: 'Cuota 2 — Directo al Propietario', month: 1,  val: '50,062,017', inst: 'Directo al Propietario' },
+    { id: ++eid, type: 'single',   desc: 'Cuota 3 — Directo al Propietario', month: 2,  val: '50,062,017', inst: 'Directo al Propietario' },
+    { id: ++eid, type: 'single',   desc: 'Cuota 4 — Directo al Propietario', month: 3,  val: '50,062,017', inst: 'Directo al Propietario' },
+    { id: ++eid, type: 'periodic', desc: 'Cuota mensual Fiducia',            month: 4,  val: '1,726,144',  qty: 26, freq: 1, inst: 'Girar al Encargo en Fiduciaria' },
+    { id: ++eid, type: 'credit',   desc: 'Crédito hipotecario',              month: 30, val: '298,739,336', term: 15, inst: 'Girar al Encargo en Fiduciaria' },
+  ].forEach(e => entries.push(e));
+  renderEntries();
+}
+</script>
+</body>
+</html>
